@@ -668,9 +668,11 @@ jobs:
       - name: Screenshot the rendered Playwright pages
         if: ${{ !cancelled() && inputs.visualci && runner.os == 'Linux' }}
         run: |
+          # ojs/errors/test*.qmd print rnorm(100) without a seed, so those two pages differ on every run.
           git ls-files --others --ignored --exclude-standard -- 'docs/playwright/**/*.html' \
             | sed 's|^docs/playwright/||' \
             | grep -vE '^(serve|shiny)/|(^|/)site_libs/|_files/|(^|/)\.quarto/' \
+            | grep -vE '^ojs/errors/test(-yaml-offset)?\.html$' \
             | sort > "$RUNNER_TEMP/visualci-pages.txt"
           wc -l < "$RUNNER_TEMP/visualci-pages.txt"
           cd integration/playwright
