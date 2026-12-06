@@ -21,9 +21,15 @@ test.describe("VisualCI pages", () => {
       await page.goto(getUrl(path), { waitUntil: "networkidle" });
       await page.evaluate(() => document.fonts.ready);
       const isSlides = await page.locator(".reveal .slides").count() > 0;
+      // A few fixtures are long on purpose (scroll tests): keep the top 6000px.
+      const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      const viewport = page.viewportSize()!;
       await page.screenshot({
         path: resolve(outDir, path.replace(/\.html$/, ".png")),
         fullPage: !isSlides,
+        clip: !isSlides && height > 6000
+          ? { x: 0, y: 0, width: viewport.width, height: 6000 }
+          : undefined,
         animations: "disabled",
         caret: "hide",
       });
