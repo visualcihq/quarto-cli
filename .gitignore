@@ -66,3 +66,4 @@ tests/docs/callouts.pdf
 .orca
 # br doctor per-run artifacts
 .doctor/
+visualci-out/

@@ -54,6 +54,14 @@ on:
         required: false
         type: string
         default: ""
+      visualci:
+        description: "Keep the rendered Playwright pages and send screenshots of them to VisualCI"
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      VISUALCI_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
       buckets:
@@ -109,6 +117,8 @@ jobs:
         with:
           # Empty keeps the standard checkout behavior.
           ref: ${{ inputs.ref }}
+          # VisualCI compares a PR with its merge base.
+          fetch-depth: ${{ inputs.visualci && '0' || '1' }}
 
       - name: Check the ref supports the rig test environment
         shell: bash
@@ -610,6 +620,8 @@ jobs:
           BUCKETS_JSON: ${{ inputs.buckets }}
           # Prevent the harness from duplicating this loop's workflow commands.
           QUARTO_TESTS_GHA_ORCHESTRATED: "1"
+          # VisualCI screenshots the rendered pages after this step.
+          QUARTO_PLAYWRIGHT_TESTS_SKIP_CLEANOUTPUT: ${{ inputs.visualci && 'true' || '' }}
         run: |
           haserror=0
           failed_tests=()
@@ -652,6 +664,26 @@ jobs:
           fi
         working-directory: tests
         shell: bash
+
+      - name: Screenshot the rendered Playwright pages
+        if: ${{ !cancelled() && inputs.visualci && runner.os == 'Linux' }}
+        run: |
+          git ls-files --others --ignored --exclude-standard -- 'docs/playwright/**/*.html' \
+            | sed 's|^docs/playwright/||' \
+            | grep -vE '^(serve|shiny)/|(^|/)site_libs/|_files/|(^|/)\.quarto/' \
+            | sort > "$RUNNER_TEMP/visualci-pages.txt"
+          wc -l < "$RUNNER_TEMP/visualci-pages.txt"
+          cd integration/playwright
+          VISUALCI_PAGES="$RUNNER_TEMP/visualci-pages.txt" npx playwright test tests/visualci-pages.spec.ts --project=chromium --retries=0
+        working-directory: tests
+        shell: bash
+
+      - name: Upload screenshots to VisualCI
+        if: ${{ !cancelled() && inputs.visualci && runner.os == 'Linux' }}
+        uses: DocSpring/visualci/clients/github-action@v0.2.33
+        with:
+          token: ${{ secrets.VISUALCI_TOKEN }}
+          upload: visualci-out
 
       - name: Run Smoke Tests as a bucket on Windows
         if: ${{ runner.os == 'Windows' && format('{0}', inputs.buckets) != '' }}

@@ -1,0 +1,24 @@
+name: VisualCI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: visualci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  pages:
+    uses: ./.github/workflows/test-smokes.yml
+    with:
+      buckets: '["integration/playwright-tests.test.ts"]'
+      runners: '["ubuntu-latest"]'
+      visualci: true
+    secrets:
+      VISUALCI_TOKEN: ${{ secrets.VISUALCI_TOKEN }}
